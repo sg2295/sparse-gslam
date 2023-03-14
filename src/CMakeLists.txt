@@ -7,6 +7,18 @@ project(Project)
 
 set(CATKIN_TOPLEVEL TRUE)
 
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Build type" FORCE)
+endif()
+
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+  add_compile_options(-pg)
+  message(STATUS "Debug build: profiling enabled (-pg)")
+elseif(CMAKE_BUILD_TYPE STREQUAL "Release")
+  add_compile_options(-Os -s -DNDEBUG -march=native -mtune=native) # -flto
+  message(STATUS "Release build: optimizations enabled")
+endif()
+
 # search for catkin within the workspace
 set(_cmd "catkin_find_pkg" "catkin" "${CMAKE_SOURCE_DIR}")
 execute_process(COMMAND ${_cmd}
