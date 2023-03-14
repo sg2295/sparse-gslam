@@ -11,6 +11,10 @@
 #include "ls_extractor/ros_utils.h"
 #include "multicloud2.h"
 
+#include "g2o_bindings/vertex_rhotheta.h"
+#include <fstream>
+#include <iostream>
+
 // #define PUB_TEXT 1
 
 using namespace std::chrono;
@@ -65,12 +69,12 @@ int main(int argc, char** argv) {
     auto cor_odom_text = text_marker(odometry.header.frame_id, "Corrected Odometry");
 #endif
     const int sample_size = slam_config["scan_size"];
-    const float range_max = (double)slam_config["range_max"];
+    const float range_max = static_cast<double>(slam_config["range_max"]);
 
     full_scan.range_min = 0.0;
-    full_scan.range_max = 10.0;
-    full_scan.angle_min = (double)slam_config["angle_min"];
-    full_scan.angle_max = (double)slam_config["angle_max"];
+    full_scan.range_max = range_max;
+    full_scan.angle_min = static_cast<double>(slam_config["angle_min"]);
+    full_scan.angle_max = static_cast<double>(slam_config["angle_max"]);
     auto& full_range = full_scan.ranges;
 
     MulticloudConverter pc_converter(nh, slam_config);
@@ -100,7 +104,7 @@ int main(int argc, char** argv) {
     std::ofstream backend_time(dataset_dir + dataset_name + ".btime");
     std::ofstream dataset_time(dataset_dir + dataset_name + ".dtime");
     std::ofstream outfile(dataset_dir + dataset_name + ".result");
-    
+
     frontend_time << std::fixed;
     backend_time << std::fixed;
     dataset_time << std::fixed;
@@ -125,12 +129,11 @@ int main(int argc, char** argv) {
         odometry.pose.pose.position.z = 0.0;
         tf::quaternionTFToMsg(current_scan_tf.getRotation(), odometry.pose.pose.orientation);
 
-        int full_size = full_range.size();
-        full_scan.angle_increment = (full_scan.angle_max - full_scan.angle_min) / (full_size - 1);
-        if (sample_size == full_size) {
+        full_scan.angle_increment = (full_scan.angle_max - full_scan.angle_min) / (full_range.size() - 1);
+        if (sample_size == full_range.size()) {
             memcpy(pc_converter.scan.ranges.data(), full_range.data(), sample_size * sizeof(float));
         } else {
-            int increment = full_size / (sample_size - 1);
+            int increment = full_range.size() / (sample_size - 1);
             for (int j = 0, i = 0; j < sample_size - 1; j++, i += increment) {
                 pc_converter.scan.ranges[j] = std::min(full_range[i], range_max);
                 float angle = pc_converter.scan.angle_min + full_scan.angle_increment * i;
@@ -174,8 +177,11 @@ int main(int argc, char** argv) {
     };
 
     auto final_cleanup = [&drone, &slam_vis]() {
-        slam_vis.stop();
-        drone.loop_closer.loop_closure_min_score = 0.5;
+        std::cout << "Waiting for ROS messages to publish...\n";
+        std::this_thread::sleep_for(std::chrono::seconds(5));
+        std::cout << "Number of landmarks: " << drone.lm_graph.landmarks.size() << " | "
+                  << "Number of poses: " << drone.pose_graph.closures.size() << std::endl;
+        drone.loop_closer.loop_closure_min_score = 0.5;  // TODO: Why is this hardcoded?
         drone.loop_closer.precompute();
         drone.loop_closer.match();
 
@@ -266,6 +272,10 @@ int main(int argc, char** argv) {
         write_result_odom(outfile, base_est, lit->odom);
     }
     outfile.flush();
+
+    std::string path = "landmarks.txt";
+    drone.lm_graph.save_landmarks(path);
+    std::cout << "Saved landmarks to " << path << std::endl;
 
     std::cout << "Log runner finished. Press Ctrl-C to shutdown" << std::endl;
     ros::waitForShutdown();
