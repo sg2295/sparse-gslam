@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iostream>
 #include <sstream>
+#include <cmath>
 
 struct Data {
     double time;
@@ -247,6 +248,137 @@ class USCDataProvider : public DataProvider {
     }
 };
 
+
+class EV3DataProvider : public DataProvider {
+    std::ifstream log_file;
+    std::string line, prefix, junk;
+    double prev_time = 0;
+    static unsigned constexpr num_readings = 13;
+    static unsigned constexpr num_readings_per_bearing = 25;
+    static unsigned constexpr scaling = 10;  // decimeter
+
+   public:
+    EV3DataProvider(const std::string& fpath) : log_file(fpath) {}
+
+    bool get_data(double& time, g2o::SE2& pose, std::vector<float>& full_range) override {
+        if (!std::getline(log_file, line)) return false;
+        std::istringstream iss(line);
+        std::array<float, 3> pose_data{};
+        for (size_t i = 0; i < pose_data.size(); ++i)
+            iss >> pose_data.at(i);
+        pose = g2o::SE2(pose_data.at(0) / scaling, pose_data.at(1) / scaling, pose_data.at(2));
+        full_range.resize(num_readings);
+        for (size_t i = 0; i < num_readings; ++i) {
+            auto bearing = std::array<float, num_readings_per_bearing>{};
+            for (size_t j = 0; j < num_readings_per_bearing; ++j) {
+                float tmp = 0;
+                iss >> tmp;
+                bearing.at(j) = calibrate(tmp); // Calibrate the sensor readings
+            }
+
+            // ! Choose what filtering method we will use !
+            // 1) N-th value filter (get 1st entry, susceptible to noise)
+            // full_range.at(i) = nth_filter<0>(bearing) / scaling;
+            // 2) N-th value filter (get 25th entry, susceptible to noise)
+            // full_range.at(i) = nth_filter<24>(bearing) / scaling;
+            // 3) Average filter (incorporates outliers and skews results)
+            full_range.at(i) = average_filter(bearing) / scaling;
+            // 4) Median filter (effectively removes outliers & impulse noise)
+            // full_range.at(i) = median_filter(bearing) / scaling;
+        }
+        time = prev_time;
+        prev_time += 1.0;
+        return true;
+    }
+   private:
+    float calibrate(float value) const {
+        // Inspired by: https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=7010761
+        if (value > 80)  value = 80;  // ! Cap readings at 80cm !
+        if (value < 6)  // [3, 6)
+            return 1.461 * value + -1.428;
+        if (value < 12)  // [6, 12)
+            return 0.819 * value + 2.710;
+        if (value < 24)  // [12, 24)
+            return 1.0 * value + 0.337;
+        if (value < 40)  // [24, 40)
+            return 0.856 * value + 4.415;
+        return 1.00 * value + -0.476;  // [40, 80]
+    }
+
+    template<unsigned n>
+    float nth_filter(std::array<float, num_readings_per_bearing> const& bearing) const {
+        static_assert(n < bearing.size(), "Given index is out of bounds.");
+        return bearing.at(n);
+    }
+
+    float average_filter(std::array<float, num_readings_per_bearing> const& bearing) const {
+        float total_val = 0;
+        for (float const val : bearing)
+            total_val += val;
+        return total_val / bearing.size();
+    }
+
+    float median_filter(std::array<float, num_readings_per_bearing>& bearing) const {
+        // Use insertion sort since array is small
+        for (size_t i = 1; i < bearing.size(); ++i) {
+            auto temp = bearing.at(i);
+            size_t j = i - 1;
+            while (j != static_cast<size_t>(-1) && bearing.at(j) > temp) {
+                bearing.at(j + 1) = bearing.at(j);
+                --j;
+            }
+            bearing.at(j + 1) = temp;
+        }
+        // Get median
+        size_t mid_idx = static_cast<size_t>((bearing.size() - 1) / 2);
+        if (bearing.size() % 2 == 0) {
+            return (bearing.at(mid_idx) + bearing.at(mid_idx + 1)) / 2;
+        }
+        return bearing.at(mid_idx);
+    }
+
+    // N.B. Gaussian Filter was not used. Noise is non-gaussian & data is already precise but inaccurate...
+    float gaussian_filter(std::array<float, num_readings_per_bearing>& bearing) const {
+        unsigned constexpr std = 2;
+        unsigned constexpr kernel_size = 6 * std + 1;  // This is a function of std
+        auto kernel = std::array<float, kernel_size>{};
+        float k_sum = 0;
+        for (size_t i = 0; i < kernel.size(); ++i) {
+            kernel.at(i) = std::exp(-(i - kernel_size / 2) * (i - kernel_size / 2) / (2 * std * std));
+            k_sum += kernel.at(i);
+        }
+
+        std::cout << "Kernel: ";
+        for (size_t i = 0; i < kernel.size(); ++i) {
+            kernel.at(i) /= k_sum;
+            std::cout << kernel.at(i) << ", ";
+        }
+        std::cout << std::endl;
+
+        std::cout << "Filtered: ";
+        auto filtered = std::array<float, num_readings_per_bearing>{};
+        for (size_t i = 0; i < bearing.size(); ++i) {
+            size_t start = std::max(i - kernel.size() / 2, 0UL);
+            size_t end = std::min(i + 1 + kernel.size() / 2, bearing.size());
+            auto window = std::vector<float>(end - start);
+            for (size_t j = 0; j < window.size(); ++j)
+                window.at(j) = (j + start < end) ? bearing.at(j + start) : 0;
+
+            auto kernel_window = std::vector<float>(end - start);
+            size_t k_start = std::max(kernel.size() / 2 - (i - start), 0UL);
+            size_t k_end = std::min(kernel.size() / 2 + (end - i), kernel.size());
+            for (size_t j = k_start; j < k_end; ++j)
+                kernel_window.at(j - k_start) = kernel.at(j);
+
+            for (size_t j = 0; j < k_end - k_start; ++j)
+                filtered.at(i) += window.at(j + k_start) * kernel_window.at(j);
+            std::cout << filtered.at(i) << ", ";
+        }
+        std::cout << std::endl;
+        return bearing.at(0);  // Pick a representative value...
+    }
+};
+
 #include <message_filters/subscriber.h>
 #include <message_filters/sync_policies/approximate_time.h>
 #include <message_filters/synchronizer.h>
@@ -305,7 +437,7 @@ class ROSBagDataProvider : public DataProvider {
         memcpy(d.range, state2.raw.data(), sizeof(float) * 4);
     }
     bool get_data(double& time, g2o::SE2& pose, std::vector<float>& full_range) {
-        if (i >= data.size())
+        if (i >= data.size() / 4)
             return false;
         time = data[i].time;
         pose = data[i].pose;
@@ -329,6 +461,8 @@ std::unique_ptr<DataProvider> create_data_provider(const std::string& name, cons
         return std::unique_ptr<DataProvider>(new ROSBagDataProvider(fpath));
     } else if (name == "oregon") {
         return std::unique_ptr<DataProvider>(new IntelOregonLogDataProvider(fpath));
+    } else if (name == "ev3") {
+        return std::unique_ptr<DataProvider>(new EV3DataProvider(fpath));
     }
     abort();
 }
