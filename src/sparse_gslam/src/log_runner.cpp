@@ -20,35 +20,35 @@
 using namespace std::chrono;
 constexpr float NaN = std::numeric_limits<float>().quiet_NaN();
 
-inline void write_result_line(std::ofstream& file, const g2o::SE2& estimate, double time) {
-    double x = estimate[0];
-    double y = estimate[1];
-    double theta = estimate[2];
-    file << "FLASER 0 " << x << ' ' << y << ' ' << theta << ' ' << x << ' ' << y << ' ' << theta << ' ' << time << " myhost " << time << '\n';
-}
+// inline void write_result_line(std::ofstream& file, const g2o::SE2& estimate, double time) {
+//     double x = estimate[0];
+//     double y = estimate[1];
+//     double theta = estimate[2];
+//     file << "FLASER 0 " << x << ' ' << y << ' ' << theta << ' ' << x << ' ' << y << ' ' << theta << ' ' << time << " myhost " << time << '\n';
+// }
 
-void write_result_odom(std::ofstream& file, const g2o::SE2& base_est, const DeltaVector& odom) {
-    auto it = odom.begin();
-    write_result_line(file, base_est, it->dt);
-    it++;
-    for (; it != odom.end(); it++) {
-        auto estimate = base_est * it->dpose;
-        write_result_line(file, estimate, it->dt);
-    }
-}
+// void write_result_odom(std::ofstream& file, const g2o::SE2& base_est, const DeltaVector& odom) {
+//     auto it = odom.begin();
+//     write_result_line(file, base_est, it->dt);
+//     it++;
+//     for (; it != odom.end(); it++) {
+//         auto estimate = base_est * it->dpose;
+//         write_result_line(file, estimate, it->dt);
+//     }
+// }
 
-visualization_msgs::Marker text_marker(const std::string& frame_id, const std::string& text) {
-    visualization_msgs::Marker odom_text_marker;
-    odom_text_marker.header.frame_id = frame_id;
-    odom_text_marker.text = text;
-    odom_text_marker.type = visualization_msgs::Marker::TEXT_VIEW_FACING;
-    odom_text_marker.scale.z = 1.0;
-    odom_text_marker.color.r = 0.0;
-    odom_text_marker.color.g = 0.0;
-    odom_text_marker.color.b = 0.0;
-    odom_text_marker.color.a = 1.0;
-    return odom_text_marker;
-}
+// visualization_msgs::Marker text_marker(const std::string& frame_id, const std::string& text) {
+//     visualization_msgs::Marker odom_text_marker;
+//     odom_text_marker.header.frame_id = frame_id;
+//     odom_text_marker.text = text;
+//     odom_text_marker.type = visualization_msgs::Marker::TEXT_VIEW_FACING;
+//     odom_text_marker.scale.z = 1.0;
+//     odom_text_marker.color.r = 0.0;
+//     odom_text_marker.color.g = 0.0;
+//     odom_text_marker.color.b = 0.0;
+//     odom_text_marker.color.a = 1.0;
+//     return odom_text_marker;
+// }
 
 int main(int argc, char** argv) {
     // std::this_thread::sleep_for(std::chrono::seconds(5));
@@ -64,10 +64,10 @@ int main(int argc, char** argv) {
     sensor_msgs::LaserScan full_scan;
     odometry.header.frame_id = "odom";
     full_scan.header.frame_id = odometry.child_frame_id = "base_link";
-#ifdef PUB_TEXT
-    auto odom_text = text_marker(odometry.header.frame_id, "Raw Odometry");
-    auto cor_odom_text = text_marker(odometry.header.frame_id, "Corrected Odometry");
-#endif
+// #ifdef PUB_TEXT
+//     auto odom_text = text_marker(odometry.header.frame_id, "Raw Odometry");
+//     auto cor_odom_text = text_marker(odometry.header.frame_id, "Corrected Odometry");
+// #endif
     const int sample_size = slam_config["scan_size"];
     const float range_max = static_cast<double>(slam_config["range_max"]);
 
@@ -84,12 +84,12 @@ int main(int argc, char** argv) {
         ros::param::get("~line_extractor", ls_config);
         ls_extractor::parseParams(extractor.params, ls_config);
     }
-    ls_extractor::SegmentVisualizer ls_vis("base_link", nh);
+    // ls_extractor::SegmentVisualizer ls_vis("base_link", nh);
 
-    auto odom_pub = nh.advertise<nav_msgs::Odometry>("odom", 1);
-    auto full_scan_pub = nh.advertise<sensor_msgs::LaserScan>("full_scan", 1);
-    auto odom_text_pub = nh.advertise<visualization_msgs::Marker>("odom_text", 1);
-    auto cor_odom_text_pub = nh.advertise<visualization_msgs::Marker>("cor_odom_text", 1);
+    // auto odom_pub = nh.advertise<nav_msgs::Odometry>("odom", 1);
+    // auto full_scan_pub = nh.advertise<sensor_msgs::LaserScan>("full_scan", 1);
+    // auto odom_text_pub = nh.advertise<visualization_msgs::Marker>("odom_text", 1);
+    // auto cor_odom_text_pub = nh.advertise<visualization_msgs::Marker>("cor_odom_text", 1);
 
     Drone drone(nh, slam_config);
     Visualizer slam_vis(drone, nh, slam_config);
@@ -100,15 +100,15 @@ int main(int argc, char** argv) {
     auto provider = create_data_provider(slam_config["data_provider"], dataset_dir + dataset_name + ".log");
     double time = -1e10;
 
-    std::ofstream frontend_time(dataset_dir + dataset_name + ".ftime");
-    std::ofstream backend_time(dataset_dir + dataset_name + ".btime");
-    std::ofstream dataset_time(dataset_dir + dataset_name + ".dtime");
-    std::ofstream outfile(dataset_dir + dataset_name + ".result");
+    // std::ofstream frontend_time(dataset_dir + dataset_name + ".ftime");
+    // std::ofstream backend_time(dataset_dir + dataset_name + ".btime");
+    // std::ofstream dataset_time(dataset_dir + dataset_name + ".dtime");
+    // std::ofstream outfile(dataset_dir + dataset_name + ".result");
 
-    frontend_time << std::fixed;
-    backend_time << std::fixed;
-    dataset_time << std::fixed;
-    outfile << std::fixed;
+    // frontend_time << std::fixed;
+    // backend_time << std::fixed;
+    // dataset_time << std::fixed;
+    // outfile << std::fixed;
 
     auto callback = [&](int k) {
         odometry.header.stamp = ros::Time(time);
@@ -150,30 +150,30 @@ int main(int argc, char** argv) {
             auto start_t = std::chrono::steady_clock::now();
             extractor.extract_lines(pc_converter.pcv);
             drone.msgCallback(extractor.segments, odometry, pc_converter.scan);
-            frontend_time << (std::chrono::steady_clock::now() - start_t).count() * 1e-9 << '\n';
+            // frontend_time << (std::chrono::steady_clock::now() - start_t).count() * 1e-9 << '\n';
 
-            ls_vis.visualize(extractor.segments, odometry.header.stamp);
+            // ls_vis.visualize(extractor.segments, odometry.header.stamp);
             if (k % m_interval == 0) {
                 start_t = std::chrono::steady_clock::now();
                 drone.loop_closer.precompute();
                 drone.loop_closer.match();
-                backend_time << (std::chrono::steady_clock::now() - start_t).count() * 1e-9 << '\n';
+                // backend_time << (std::chrono::steady_clock::now() - start_t).count() * 1e-9 << '\n';
             }
         }
 
-        odom_pub.publish(odometry);
-        full_scan_pub.publish(full_scan);
-#ifdef PUB_TEXT
-        odom_text.pose = odometry.pose.pose;
-        odom_text.pose.position.x -= 1.0;
-        odom_text.pose.position.y -= 1.0;
-        odom_text_pub.publish(odom_text);
+        // odom_pub.publish(odometry);
+        // full_scan_pub.publish(full_scan);
+// #ifdef PUB_TEXT
+//         odom_text.pose = odometry.pose.pose;
+//         odom_text.pose.position.x -= 1.0;
+//         odom_text.pose.position.y -= 1.0;
+//         odom_text_pub.publish(odom_text);
 
-        cor_odom_text.pose = drone.cor_pose_msg.pose;
-        cor_odom_text.pose.position.x -= 1.0;
-        cor_odom_text.pose.position.y -= 1.0;
-        cor_odom_text_pub.publish(cor_odom_text);
-#endif
+//         cor_odom_text.pose = drone.cor_pose_msg.pose;
+//         cor_odom_text.pose.position.x -= 1.0;
+//         cor_odom_text.pose.position.y -= 1.0;
+//         cor_odom_text_pub.publish(cor_odom_text);
+// #endif
     };
 
     auto final_cleanup = [&drone, &slam_vis]() {
@@ -215,7 +215,7 @@ int main(int argc, char** argv) {
     int _rate;
     ros::param::get("~rate", _rate);
     ros::param::get("~realtime", realtime);
-    slam_vis.start(slam_config["visualize_rate"]);
+    // slam_vis.start(slam_config["visualize_rate"]);
 
     if (realtime) {
         std::cout << "using simulated realtime node" << std::endl;
@@ -248,31 +248,30 @@ int main(int argc, char** argv) {
         ros::Rate rate(_rate);
         int k = 0;
         provider->get_data(time, cur_pose, full_range) && ros::ok();
-        dataset_time << time << '\n';
+        // dataset_time << time << '\n';
         callback(k++);
         for (; provider->get_data(time, cur_pose, full_range) && ros::ok(); k++) {
-            dataset_time << time << '\n';
+            // dataset_time << time << '\n';
             callback(k);
             rate.sleep();
         }
         final_cleanup();
     }
-    frontend_time.flush();
-    backend_time.flush();
-    dataset_time.flush();
+    // frontend_time.flush();
+    // backend_time.flush();
+    // dataset_time.flush();
 
-    auto lit = drone.lm_graph.poses.begin();
-    auto pit = drone.pose_graph.poses.begin();
-    for (auto end = drone.lm_graph.poses.begin() + drone.loop_closer.last_opt_pose_index; lit != end; lit++, pit++) {
-        write_result_odom(outfile, pit->pose.estimate(), lit->odom);
-    }
-    g2o::SE2 base_est = (pit - 1)->pose.estimate();
-    for (auto end = drone.lm_graph.poses.end(); lit != end; lit++) {
-        base_est *= ((lit - 1)->pose.estimate().inverse() * lit->pose.estimate());
-        write_result_odom(outfile, base_est, lit->odom);
-    }
-    outfile.flush();
-
+    // auto lit = drone.lm_graph.poses.begin();
+    // auto pit = drone.pose_graph.poses.begin();
+    // for (auto end = drone.lm_graph.poses.begin() + drone.loop_closer.last_opt_pose_index; lit != end; lit++, pit++) {
+    //     write_result_odom(outfile, pit->pose.estimate(), lit->odom);
+    // }
+    // g2o::SE2 base_est = (pit - 1)->pose.estimate();
+    // for (auto end = drone.lm_graph.poses.end(); lit != end; lit++) {
+    //     base_est *= ((lit - 1)->pose.estimate().inverse() * lit->pose.estimate());
+    //     write_result_odom(outfile, base_est, lit->odom);
+    // }
+    // outfile.flush();
     std::string path = "landmarks.txt";
     drone.lm_graph.save_landmarks(path);
     std::cout << "Saved landmarks to " << path << std::endl;
