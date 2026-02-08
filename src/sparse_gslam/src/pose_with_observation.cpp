@@ -1,17 +1,18 @@
 #include "pose_with_observation.h"
 
-using namespace cartographer;
-
-PoseWithObservation::PoseWithObservation(const Scan& scan, const std::vector<Eigen::Vector2f>& table, const g2o::SE2& raw_odom) {
+PoseWithObservation::PoseWithObservation(const Scan& scan, const std::vector<Eigen::Vector2f>& table,
+                                         const g2o::SE2& raw_odom) {
     data.insert_data(scan, table, Eigen::Vector2f::Zero(), Eigen::Rotation2Df::Identity());
     odom.push_back({scan.stamp, raw_odom});
 }
-void PoseWithObservation::addPoints(const Scan& scan, const g2o::SE2& transform, const std::vector<Eigen::Vector2f>& table) {
+void PoseWithObservation::addPoints(const Scan& scan, const g2o::SE2& transform,
+                                    const std::vector<Eigen::Vector2f>& table) {
     data.insert_data(scan, table, transform.translation().cast<float>(), transform.rotation().cast<float>());
     odom.push_back({scan.stamp, transform});
 }
 
-void PoseWithObservation::construct_multicloud_with_correct(const PoseWithObservations& poses, int start, int mid, int end, sensor::RangeData2D& result) {
+void PoseWithObservation::construct_multicloud_with_correct(const PoseWithObservations& poses, int start, int mid,
+                                                             int end, slam::RangeData2D& result) {
     auto pose_inv = poses[mid].pose.estimate().inverse();
     result.clear();
     for (auto it = poses.begin() + start, eit = poses.begin() + end; it != eit; it++) {
@@ -20,7 +21,9 @@ void PoseWithObservation::construct_multicloud_with_correct(const PoseWithObserv
     }
 }
 
-void PoseWithObservation::construct_multicloud_with_correct_returns_only(const PoseWithObservations& poses, int start, int mid, int end, std::vector<Eigen::Vector2f>& result) {
+void PoseWithObservation::construct_multicloud_with_correct_returns_only(const PoseWithObservations& poses, int start,
+                                                                          int mid, int end,
+                                                                          std::vector<Eigen::Vector2f>& result) {
     auto pose_inv = poses[mid].pose.estimate().inverse();
     result.clear();
     for (auto it = poses.begin() + start, eit = poses.begin() + end; it != eit; it++) {
@@ -29,7 +32,7 @@ void PoseWithObservation::construct_multicloud_with_correct_returns_only(const P
         Eigen::Matrix2f rot = transf.rotation().cast<float>().toRotationMatrix();
         int i = 0;
         for (const auto& meta : it->data.meta_data_) {
-            for (; i < meta.return_end; i++) {    
+            for (; i < meta.return_end; i++) {
                 result.push_back(rot * it->data.points_[i] + trans);
             }
             i = meta.end;

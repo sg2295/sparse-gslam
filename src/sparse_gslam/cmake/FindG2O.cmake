@@ -4,6 +4,7 @@ FIND_PATH(G2O_INCLUDE_DIR g2o/core/base_vertex.h
   ${G2O_ROOT}/include
   $ENV{G2O_ROOT}/include
   $ENV{G2O_ROOT}
+  /opt/homebrew/include
   /usr/local/include
   /usr/include
   /opt/local/include
@@ -31,6 +32,9 @@ MACRO(FIND_G2O_LIBRARY MYLIBRARY MYLIBRARYNAME)
   FIND_LIBRARY("${MYLIBRARY}_DEBUG"
     NAMES "g2o_${MYLIBRARYNAME}_d"
     PATHS
+    ${G2O_ROOT}/lib
+    $ENV{G2O_ROOT}/lib
+    /opt/homebrew/lib
     ~/Library/Frameworks
     /Library/Frameworks
     /usr/local/lib
@@ -49,12 +53,16 @@ MACRO(FIND_G2O_LIBRARY MYLIBRARY MYLIBRARYNAME)
     ${G2O_ROOT}/lib
     $ENV{G2O_ROOT}/lib/Release
     $ENV{G2O_ROOT}/lib
+    /opt/homebrew/lib
     NO_DEFAULT_PATH
     )
 
   FIND_LIBRARY(${MYLIBRARY}
     NAMES "g2o_${MYLIBRARYNAME}"
     PATHS
+    ${G2O_ROOT}/lib
+    $ENV{G2O_ROOT}/lib
+    /opt/homebrew/lib
     ~/Library/Frameworks
     /Library/Frameworks
     /usr/local/lib

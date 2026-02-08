@@ -1,12 +1,15 @@
 #pragma once
-#include "cartographer_bindings/fast_correlative_scan_matcher_2d.h"
-#include "cartographer_bindings/ceres_scan_matcher_2d.h"
-#include "cartographer_bindings/range_data_inserter_2d.h"
+
 #include "config_loader.h"
 #include "ctpl_stl.h"
 #include "submap.h"
 
+#include <Eigen/Core>
+#include <deque>
+#include <vector>
+
 class Drone;
+
 class SubmapLoopCloser {
    public:
     Drone& drone;
@@ -28,10 +31,6 @@ class SubmapLoopCloser {
     std::vector<SubmapInfo> submaps_info;
     std::deque<Submap> submaps;
     std::vector<Eigen::Vector2f> multi_scan;
-
-    mapping::scan_matching::proto::FastCorrelativeScanMatcherOptions2D matcher_options;
-    mapping::MultirangeDataInserter range_data_inserter;
-    mapping::scan_matching::CeresScanMatcher2D ceres_matcher;
 
     SubmapLoopCloser(Drone& drone_ref, const SlamConfig& config);
     void precompute();

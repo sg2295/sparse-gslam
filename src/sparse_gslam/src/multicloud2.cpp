@@ -1,7 +1,5 @@
 #include "multicloud2.h"
 
-#include <pcl/common/transforms.h>
-
 #include <cmath>
 #include <cstring>
 
@@ -14,6 +12,14 @@ inline float thresh(float v, float limit) {
 Eigen::Affine3f se2_to_affine3f(const g2o::SE2& pose) {
     return Eigen::Translation3f(static_cast<float>(pose[0]), static_cast<float>(pose[1]), 0.0f) *
            Eigen::AngleAxisf(static_cast<float>(pose[2]), Eigen::Vector3f::UnitZ());
+}
+
+inline void transform_points(const std::vector<Eigen::Vector3f>& in, std::vector<Eigen::Vector3f>& out,
+                              const Eigen::Affine3f& tf) {
+    out.resize(in.size());
+    for (size_t i = 0; i < in.size(); i++) {
+        out[i] = tf * in[i];
+    }
 }
 
 }  // namespace
@@ -44,18 +50,18 @@ bool MulticloudConverter::update(double stamp, const DeltaVector& deltas, const 
     Eigen::Affine3f tf = se2_to_affine3f(current_scan_pose);
 
     for (int i = 0; i < scan_size; i++) {
-        temp_cloud[i].x = table[i].cos_v * thresh(scan.ranges[i], static_cast<float>(scan.range_max));
-        temp_cloud[i].y = table[i].sin_v * thresh(scan.ranges[i], static_cast<float>(scan.range_max));
-        temp_cloud[i].z = 0.0f;
+        float r = thresh(scan.ranges[i], static_cast<float>(scan.range_max));
+        temp_cloud[i] = Eigen::Vector3f(table[i].cos_v * r, table[i].sin_v * r, 0.0f);
     }
-    pcl::transformPointCloud(temp_cloud, temp_cloud, tf);
-    multicloud.insert(multicloud.end(), temp_cloud.begin(), temp_cloud.end());
+    std::vector<Eigen::Vector3f> transformed(static_cast<size_t>(scan_size));
+    transform_points(temp_cloud, transformed, tf);
+    multicloud.insert(multicloud.end(), transformed.begin(), transformed.end());
 
     if (multicloud.size() >= static_cast<size_t>(mc_window_size)) {
-        std::memmove(multicloud.points.data(), multicloud.points.data() + multicloud.size() - mc_window_size,
-                     static_cast<size_t>(mc_window_size) * sizeof(pcl::PointXYZ));
-        multicloud.points.resize(static_cast<size_t>(mc_window_size));
-        pcl::transformPointCloud(multicloud, temp_bl_cloud, tf.inverse());
+        std::memmove(multicloud.data(), multicloud.data() + multicloud.size() - mc_window_size,
+                     static_cast<size_t>(mc_window_size) * sizeof(Eigen::Vector3f));
+        multicloud.resize(static_cast<size_t>(mc_window_size));
+        transform_points(multicloud, temp_bl_cloud, tf.inverse());
 
         pcv.clear();
         int delta_offset = mc_window_size / scan_size - 1;
@@ -75,24 +81,23 @@ bool MulticloudConverter::update(double stamp, const DeltaVector& deltas, const 
                            static_cast<float>(odom_prop.pose[2]));
             for (int j = 0; j < scan_size; j++) {
                 int base = scan_size * i;
-                if (std::isfinite(temp_bl_cloud[base + j].x) && std::isfinite(temp_bl_cloud[base + j].y)) {
+                const Eigen::Vector3f& pt = temp_bl_cloud[base + j];
+                if (std::isfinite(pt[0]) && std::isfinite(pt[1])) {
                     pcv.emplace_back();
-                    auto& pt = pcv.back();
-                    pt.point[0] = temp_bl_cloud[base + j].x;
-                    pt.point[1] = temp_bl_cloud[base + j].y;
-                    pt.rhotheta[0] = pt.point.norm();
-                    pt.rhotheta[1] = std::atan2(pt.point[1], pt.point[0]);
+                    auto& p = pcv.back();
+                    p.point[0] = pt[0];
+                    p.point[1] = pt[1];
+                    p.rhotheta[0] = p.point.norm();
+                    p.rhotheta[1] = std::atan2(p.point[1], p.point[0]);
                     float c = table[j].cos_v * table[j].sin_v;
                     Eigen::Matrix2f covp;
                     covp << table[j].cos_v * table[j].cos_v, c, c, table[j].sin_v * table[j].sin_v;
                     covp *= var_r;
-                    pt.cov.noalias() = Jl.block<2, 3>(0, 0) * odom_prop.cov * Jl.block<2, 3>(0, 0).transpose() +
-                                       Jl.block<2, 2>(0, 3) * covp * Jl.block<2, 2>(0, 3).transpose();
+                    p.cov.noalias() = Jl.block<2, 3>(0, 0) * odom_prop.cov * Jl.block<2, 3>(0, 0).transpose() +
+                                      Jl.block<2, 2>(0, 3) * covp * Jl.block<2, 2>(0, 3).transpose();
                 }
             }
         }
-        temp_bl_cloud.width = mc_window_size;
-        temp_bl_cloud.height = 1;
         return true;
     }
     return false;

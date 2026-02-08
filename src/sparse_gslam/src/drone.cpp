@@ -131,7 +131,7 @@ void Drone::msgCallback(const ls_extractor::SegmentVector& bl_lines, const g2o::
             chi2_before = chi2_after;
             lm_graph.opt.discardTop();
             for (auto& lm : lm_graph.landmarks) {
-                lm.updateEndpoints();
+                lm->updateEndpoints();
             }
         }
         lm_graph.last_landmark_edge = lm_graph.pose_landmarks.size();
@@ -164,15 +164,15 @@ g2o::VertexRhoTheta* Drone::mergeLine(const Eigen::Vector2f& start, const Eigen:
     g2o::VertexRhoTheta* closest = nullptr;
     double error = std::numeric_limits<float>::infinity();
     for (auto& landmark : lm_graph.landmarks) {
-        if (traveled_dist - landmark.dist >= landmark_max_dist) {
+        if (traveled_dist - landmark->dist >= landmark_max_dist) {
             continue;
         }
         Eigen::Vector2f t_p, t_l;
-        Eigen::Vector2f lm_rhotheta = landmark.estimate().cast<float>();
-        ls_extractor::calc_endpoints<float>(lm_rhotheta, landmark.start, landmark.end, t_l);
+        Eigen::Vector2f lm_rhotheta = landmark->estimate().cast<float>();
+        ls_extractor::calc_endpoints<float>(lm_rhotheta, landmark->start, landmark->end, t_l);
         float e = ls_extractor::ll_distance<float>(lm_rhotheta, start, end, t_p);
         if (e < error && !(t_l[0] > t_p[1] + landmark_max_gap || t_l[1] + landmark_max_gap < t_p[0])) {
-            closest = &landmark;
+            closest = landmark.get();
             error = e;
         }
     }
@@ -182,16 +182,16 @@ g2o::VertexRhoTheta* Drone::mergeLine(const Eigen::Vector2f& start, const Eigen:
                 return closest;
             }
         }
-        lm_graph.landmarks.emplace_back();
-        auto& line = lm_graph.landmarks.back();
-        line.dist = traveled_dist;
-        line.setId(landmark_id++);
-        line.setEstimate(ls_extractor::topolar<float>(start, end).cast<double>());
-        line.start = start;
-        line.end = end;
-        lm_graph.new_vset.insert(&line);
-        lm_graph.opt.addVertex(&line);
-        return &line;
+        lm_graph.landmarks.push_back(std::make_unique<g2o::VertexRhoTheta>());
+        g2o::VertexRhoTheta* line = lm_graph.landmarks.back().get();
+        line->dist = traveled_dist;
+        line->setId(landmark_id++);
+        line->setEstimate(ls_extractor::topolar<float>(start, end).cast<double>());
+        line->start = start;
+        line->end = end;
+        lm_graph.new_vset.insert(line);
+        lm_graph.opt.addVertex(line);
+        return line;
     }
     closest->dist = traveled_dist;
     return closest;
