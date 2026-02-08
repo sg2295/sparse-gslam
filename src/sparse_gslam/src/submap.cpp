@@ -1,6 +1,8 @@
 #include "submap.h"
 
+#if defined(VISUALIZE_SUBMAP) || defined(SHOW_MATCH)
 #include <tf/tf.h>
+#endif
 
 #include "g2o/types/slam2d/vertex_se2.h"
 #include "g2o_bindings/vertex_rhotheta.h"
@@ -23,6 +25,7 @@ void Submap::fix_submap(g2o::VertexSE2* pose, const mapping::scan_matching::prot
 #endif
 }
 
+#if defined(VISUALIZE_SUBMAP) || defined(SHOW_MATCH)
 struct Cell {
     Eigen::Vector2f disp;
     float prob;
@@ -79,7 +82,6 @@ void Submap::probability_grid_to_occupancy_grid_fixed_size(const mapping::Probab
     }
 }
 
-#if defined(VISUALIZE_SUBMAP) || defined(SHOW_MATCH)
 void Submap::publish_without_compute(ros::Publisher& pub, const g2o::SE2& pose) {
     if (!pub.getNumSubscribers())
         return;

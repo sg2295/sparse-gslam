@@ -1,20 +1,15 @@
 #pragma once
 
 #include <memory>
-namespace ros {
-    class NodeHandle;
-    class Time;
-}
-namespace XmlRpc {
-    class XmlRpcValue;
-}
+
+struct SlamConfig;
 class Drone;
 
 class Visualizer {
    public:
-    Visualizer(Drone& drone, ros::NodeHandle& nh, const XmlRpc::XmlRpcValue& config) noexcept;
+    Visualizer(Drone& drone, const SlamConfig& config) noexcept;
     ~Visualizer();
-    void visualize_landmarks(const ros::Time& stamp);
+    void visualize_landmarks(double stamp);
     void start(int rate);
     void stop();
 

@@ -1,14 +1,14 @@
 #include "pose_with_observation.h"
-#include <sensor_msgs/LaserScan.h>
+
 using namespace cartographer;
 
-PoseWithObservation::PoseWithObservation(const sensor_msgs::LaserScan& scan, const std::vector<Eigen::Vector2f>& table, const g2o::SE2& raw_odom) {
+PoseWithObservation::PoseWithObservation(const Scan& scan, const std::vector<Eigen::Vector2f>& table, const g2o::SE2& raw_odom) {
     data.insert_data(scan, table, Eigen::Vector2f::Zero(), Eigen::Rotation2Df::Identity());
-    odom.push_back({scan.header.stamp.toSec(), raw_odom});
+    odom.push_back({scan.stamp, raw_odom});
 }
-void PoseWithObservation::addPoints(const sensor_msgs::LaserScan& scan, const g2o::SE2& transform, const std::vector<Eigen::Vector2f>& table) {
+void PoseWithObservation::addPoints(const Scan& scan, const g2o::SE2& transform, const std::vector<Eigen::Vector2f>& table) {
     data.insert_data(scan, table, transform.translation().cast<float>(), transform.rotation().cast<float>());
-    odom.push_back({scan.header.stamp.toSec(), transform});
+    odom.push_back({scan.stamp, transform});
 }
 
 void PoseWithObservation::construct_multicloud_with_correct(const PoseWithObservations& poses, int start, int mid, int end, sensor::RangeData2D& result) {

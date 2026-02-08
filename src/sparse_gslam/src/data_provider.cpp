@@ -1,10 +1,11 @@
 #include "data_provider.h"
 
 #include <Eigen/StdVector>
+#include <cmath>
 #include <fstream>
 #include <iostream>
 #include <sstream>
-#include <cmath>
+#include <stdexcept>
 
 struct Data {
     double time;
@@ -379,6 +380,7 @@ class EV3DataProvider : public DataProvider {
     }
 };
 
+#ifdef USE_ROS
 #include <message_filters/subscriber.h>
 #include <message_filters/sync_policies/approximate_time.h>
 #include <message_filters/synchronizer.h>
@@ -409,10 +411,9 @@ class ROSBagDataProvider : public DataProvider {
     ATS ats;
     ROSBagDataProvider(const std::string& fpath) : ats(MySyncPolicy(5)) {
         ats.registerCallback(&ROSBagDataProvider::callback, this);
-        bag.open(fpath);  // BagMode is Read by default
+        bag.open(fpath);
         for (rosbag::MessageInstance const m : rosbag::View(bag)) {
             RawData::ConstPtr i = m.instantiate<RawData>();
-            // std::cout << i->header.stamp << std::endl;
             if (m.getTopic() == "/crazyflie2/state_xyzv") {
                 ats.add<0>(i);
             } else if (m.getTopic() == "/crazyflie2/state_ranger_qxyzw") {
@@ -422,12 +423,10 @@ class ROSBagDataProvider : public DataProvider {
             }
         }
         bag.close();
-        std::cout << "bag closed" << std::endl;
     }
     void callback(const RawData& state1, const RawData& state2) {
         data.emplace_back();
         auto& d = data.back();
-
         tf::Quaternion q(state2.raw[5], state2.raw[6], state2.raw[7], state2.raw[8]);
         tf::Matrix3x3 mat(q);
         double _r, _p, _y;
@@ -436,7 +435,7 @@ class ROSBagDataProvider : public DataProvider {
         d.pose = g2o::SE2(state1.raw[0], state1.raw[1], _y);
         memcpy(d.range, state2.raw.data(), sizeof(float) * 4);
     }
-    bool get_data(double& time, g2o::SE2& pose, std::vector<float>& full_range) {
+    bool get_data(double& time, g2o::SE2& pose, std::vector<float>& full_range) override {
         if (i >= data.size() / 4)
             return false;
         time = data[i].time;
@@ -447,6 +446,7 @@ class ROSBagDataProvider : public DataProvider {
         return true;
     }
 };
+#endif
 
 std::unique_ptr<DataProvider> create_data_provider(const std::string& name, const std::string& fpath) {
     if (name == "carmen") {
@@ -457,12 +457,15 @@ std::unique_ptr<DataProvider> create_data_provider(const std::string& name, cons
         return std::unique_ptr<DataProvider>(new FR079DataProvider(fpath));
     } else if (name == "usc") {
         return std::unique_ptr<DataProvider>(new USCDataProvider(fpath));
+#ifdef USE_ROS
     } else if (name == "drone_bag") {
         return std::unique_ptr<DataProvider>(new ROSBagDataProvider(fpath));
+#endif
     } else if (name == "oregon") {
         return std::unique_ptr<DataProvider>(new IntelOregonLogDataProvider(fpath));
     } else if (name == "ev3") {
         return std::unique_ptr<DataProvider>(new EV3DataProvider(fpath));
     }
-    abort();
+    (void)fpath;
+    throw std::invalid_argument("unknown data_provider: " + name);
 }

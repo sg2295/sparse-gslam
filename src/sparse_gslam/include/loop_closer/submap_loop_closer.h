@@ -2,6 +2,7 @@
 #include "cartographer_bindings/fast_correlative_scan_matcher_2d.h"
 #include "cartographer_bindings/ceres_scan_matcher_2d.h"
 #include "cartographer_bindings/range_data_inserter_2d.h"
+#include "config_loader.h"
 #include "ctpl_stl.h"
 #include "submap.h"
 
@@ -32,7 +33,7 @@ class SubmapLoopCloser {
     mapping::MultirangeDataInserter range_data_inserter;
     mapping::scan_matching::CeresScanMatcher2D ceres_matcher;
 
-    SubmapLoopCloser(Drone& visualizer, const XmlRpc::XmlRpcValue& config);
+    SubmapLoopCloser(Drone& drone_ref, const SlamConfig& config);
     void precompute();
     bool match();
 

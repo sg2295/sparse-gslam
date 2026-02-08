@@ -26,8 +26,7 @@ namespace plt = matplotlibcpp;
 //   },
 // },
 
-// this is copied from cartographer's default options
-auto get_ceres_options(const XmlRpc::XmlRpcValue& config) {
+static mapping::scan_matching::proto::CeresScanMatcherOptions2D get_ceres_options() {
     mapping::scan_matching::proto::CeresScanMatcherOptions2D opt;
     opt.set_occupied_space_weight(20);
     opt.set_translation_weight(10);
@@ -40,21 +39,22 @@ auto get_ceres_options(const XmlRpc::XmlRpcValue& config) {
 
 g2o::RobustKernelDCS dcs_kernel;
 
-SubmapLoopCloser::SubmapLoopCloser(Drone& drone, const XmlRpc::XmlRpcValue& config) : drone(drone),
-                                                                                      loop_closure_min_score(config["loop_closure_min_score"]),
-                                                                                      max_match_distance(config["max_match_distance"]),
-                                                                                      last_traj_length(config["last_traj_length"]),
-                                                                                      submap_resolution(config["submap_resolution"]),
-                                                                                      submap_trajectory_length(config["submap_trajectory_length"]),
-                                                                                      last_submap_not_match(config["last_submap_not_match"]),
-                                                                                      submap_overlap_poses(config["submap_overlap_poses"]),
-                                                                                      range_data_inserter(config["hit_probability"], config["miss_probability"]),
-                                                                                      ceres_matcher(get_ceres_options(config)),
-                                                                                      pool(config["loop_closing_threads"]) {
-    matcher_options.set_angular_search_window(config["angular_search_window"]);
-    matcher_options.set_linear_search_window(config["linear_search_window"]);
-    matcher_options.set_branch_and_bound_depth(config["branch_and_bound_depth"]);
-    dcs_kernel.setDelta(config["dcs_phi"]);
+SubmapLoopCloser::SubmapLoopCloser(Drone& drone_ref, const SlamConfig& config)
+    : drone(drone_ref),
+      loop_closure_min_score(config.loop_closure_min_score),
+      max_match_distance(config.max_match_distance),
+      last_traj_length(config.last_traj_length),
+      submap_resolution(config.submap_resolution),
+      submap_trajectory_length(config.submap_trajectory_length),
+      last_submap_not_match(config.last_submap_not_match),
+      submap_overlap_poses(config.submap_overlap_poses),
+      range_data_inserter(config.hit_probability, config.miss_probability),
+      ceres_matcher(get_ceres_options()),
+      pool(config.loop_closing_threads) {
+    matcher_options.set_angular_search_window(config.angular_search_window);
+    matcher_options.set_linear_search_window(config.linear_search_window);
+    matcher_options.set_branch_and_bound_depth(config.branch_and_bound_depth);
+    dcs_kernel.setDelta(config.dcs_phi);
 #ifdef SHOW_MATCH
     plt::ion();
 #endif

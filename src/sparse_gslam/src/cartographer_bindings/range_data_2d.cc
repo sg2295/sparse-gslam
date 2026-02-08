@@ -1,29 +1,30 @@
 #include "cartographer_bindings/range_data_2d.h"
+#include "slam_types.h"
 
-#include <sensor_msgs/LaserScan.h>
+#include <cmath>
 
 namespace cartographer {
 namespace sensor {
 
-void RangeData2D::insert_data(const sensor_msgs::LaserScan& scan, const std::vector<Eigen::Vector2f>& table, const Eigen::Vector2f& trans, const Eigen::Rotation2Df& rot) {
+void RangeData2D::insert_data(const Scan& scan, const std::vector<Eigen::Vector2f>& table, const Eigen::Vector2f& trans, const Eigen::Rotation2Df& rot) {
     meta_data_.emplace_back();
     auto& meta = meta_data_.back();
     meta.origin = trans;
-    int scan_size = scan.ranges.size();
+    int scan_size = static_cast<int>(scan.ranges.size());
     for (int i = 0; i < scan_size; i++) {
         float dist = scan.ranges[i];
         if (dist < scan.range_max) {
             points_.push_back(trans + rot * (table[i] * dist));
         }
     }
-    meta.return_end = points_.size();
+    meta.return_end = static_cast<int>(points_.size());
     for (int i = 0; i < scan_size; i++) {
         float dist = scan.ranges[i];
         if (!std::isnan(dist) && dist >= scan.range_max) {
-            points_.push_back(trans + rot * (table[i] * scan.range_max));
+            points_.push_back(trans + rot * (table[i] * static_cast<float>(scan.range_max)));
         }
     }
-    meta.end = points_.size();
+    meta.end = static_cast<int>(points_.size());
 }
 
 void RangeData2D::transform_to(const Eigen::Vector2f& trans, const Eigen::Rotation2Df& rot, RangeData2D& out) const {
