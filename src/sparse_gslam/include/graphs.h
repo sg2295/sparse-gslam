@@ -1,4 +1,5 @@
 #pragma once
+#include "g2o/core/hyper_graph.h"
 #include "g2o/core/sparse_optimizer.h"
 #include "g2o/types/slam2d/edge_se2.h"
 #include "g2o/types/slam2d/vertex_se2.h"
@@ -18,6 +19,36 @@ public:
     void clear() override {
         vertices().clear();
         edges().clear();
+    }
+    bool removeEdge(g2o::HyperGraph::Edge* e) override {
+        auto it = edges().find(e);
+        if (it == edges().end()) return false;
+        edges().erase(it);
+        for (g2o::HyperGraph::Vertex* v : e->vertices()) {
+            if (!v) continue;
+            auto vit = v->edges().find(e);
+            if (vit != v->edges().end()) v->edges().erase(vit);
+        }
+        return true;
+    }
+    bool removeVertex(g2o::HyperGraph::Vertex* v, bool detach = false) override {
+        if (detach) {
+            g2o::HyperGraph::EdgeSet tmp(v->edges());
+            for (g2o::HyperGraph::Edge* e : tmp) {
+                for (size_t i = 0; i < e->vertices().size(); i++) {
+                    if (e->vertex(i) == v) {
+                        setEdgeVertex(e, static_cast<int>(i), nullptr);
+                        break;
+                    }
+                }
+            }
+        }
+        auto it = vertices().find(v->id());
+        if (it == vertices().end()) return false;
+        g2o::HyperGraph::EdgeSet tmp(v->edges());
+        for (g2o::HyperGraph::Edge* e : tmp) removeEdge(e);
+        vertices().erase(it);
+        return true;
     }
 };
 
@@ -70,4 +101,15 @@ struct PoseGraph {
     std::vector<g2o::EdgeSE2*> false_candidates;
     PoseGraph();
     ~PoseGraph();
+
+    void save_poses(std::string const& out_name) const {
+        std::ofstream out(out_name);
+        if (!out.is_open()) return;
+        for (auto const& pc : poses) {
+            auto e = pc.pose.estimate();
+            out << e[0] << ' ' << e[1] << ' ' << e[2] << '\n';
+        }
+        out.flush();
+        out.close();
+    }
 };

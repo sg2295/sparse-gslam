@@ -29,6 +29,8 @@ class Drone {
     bool need_reinit = true;
     int vertex_id = 0;
     int landmark_id = LANDMARK_BASE_ID;
+    const double min_translation_for_pose;
+    const double min_rotation_for_pose;
     const double landmark_assoc_thresh;
     const double landmark_max_gap;
     const double landmark_max_dist;

@@ -10,6 +10,7 @@
 
 #include <chrono>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <string>
@@ -96,6 +97,12 @@ int main(int argc, char** argv) {
             (full_scan.angle_max - full_scan.angle_min) / (full_range.size() > 1 ? static_cast<double>(full_range.size() - 1) : 1.0);
         if (sample_size == static_cast<int>(full_range.size())) {
             std::memcpy(pc_converter.scan.ranges.data(), full_range.data(), sample_size * sizeof(float));
+            const double angle_inc = (full_scan.angle_max - full_scan.angle_min) / (sample_size > 1 ? sample_size - 1 : 1);
+            for (int j = 0; j < sample_size; j++) {
+                float angle = static_cast<float>(full_scan.angle_min + angle_inc * j);
+                pc_converter.table[j].cos_v = cosf(angle);
+                pc_converter.table[j].sin_v = sinf(angle);
+            }
         } else {
             int increment = full_range.size() / (sample_size - 1);
             for (int j = 0, i = 0; j < sample_size - 1; j++, i += increment) {
@@ -110,19 +117,20 @@ int main(int argc, char** argv) {
         }
         pc_converter.scan.stamp = time;
 
-        if (pc_converter.update(time, deltas, current_scan_pose)) {
+        bool multicloud_ready = pc_converter.update(time, deltas, current_scan_pose);
+        if (multicloud_ready)
             extractor.extract_lines(pc_converter.pcv);
-            drone.msgCallback(extractor.segments, current_scan_pose, time, pc_converter.scan);
-            if (k % m_interval == 0) {
-                drone.loop_closer.precompute();
-                drone.loop_closer.match();
-            }
+        drone.msgCallback(extractor.segments, current_scan_pose, time, pc_converter.scan);
+        if (multicloud_ready && k % m_interval == 0) {
+            drone.loop_closer.precompute();
+            drone.loop_closer.match();
         }
     };
 
     auto final_cleanup = [&drone, &slam_vis, &time]() {
         std::cout << "Number of landmarks: " << drone.lm_graph.landmarks.size() << " | "
-                  << "Number of poses: " << drone.pose_graph.closures.size() << std::endl;
+                  << "Number of poses: " << drone.pose_graph.poses.size() << " | "
+                  << "Loop closures: " << drone.pose_graph.closures.size() << std::endl;
         drone.loop_closer.loop_closure_min_score = 0.5;
         drone.loop_closer.precompute();
         drone.loop_closer.match();
@@ -183,9 +191,15 @@ int main(int argc, char** argv) {
         final_cleanup();
     }
 
-    std::string path = "landmarks.txt";
-    drone.lm_graph.save_landmarks(path);
-    std::cout << "Saved landmarks to " << path << std::endl;
+    std::string landmarks_path = "landmarks.txt";
+    std::string poses_path = "poses.txt";
+    drone.lm_graph.save_landmarks(landmarks_path);
+    drone.pose_graph.save_poses(poses_path);
+    std::cout << "Saved landmarks to " << std::filesystem::absolute(landmarks_path).string() << " ("
+              << drone.lm_graph.landmarks.size() << " landmarks)" << std::endl;
+    std::cout << "Saved poses to " << std::filesystem::absolute(poses_path).string() << " ("
+              << drone.pose_graph.poses.size() << " poses)" << std::endl;
+    std::cout << "Visualize with: python scripts/visualize_slam_results.py " << poses_path << " " << landmarks_path << std::endl;
     std::cout << "Log runner finished." << std::endl;
     return 0;
 }

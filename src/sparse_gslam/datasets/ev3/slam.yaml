@@ -7,6 +7,10 @@ std_w: 0.1
 std_r: 0.2  # The ev3 spec claims a 1cm resolution. Our findings showed a std of 1.1 for horizontal objects.
 std_rpcm: 0.0001  # ignored.
 
+# Pose insertion: add new pose when translation or rotation exceeds threshold (EV3 has small steps; 0 = add every frame)
+min_translation_for_pose: 0.0
+min_rotation_for_pose: 0.0
+
 # Configuration for distance sensor
 angle_min: -1.5707963267948966
 angle_max: 1.5707963267948966

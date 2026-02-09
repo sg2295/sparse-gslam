@@ -17,6 +17,8 @@ struct SlamConfig {
     double range_max = 5.0;
     int scan_size = 30;
     int multicloud_size = 180;
+    double min_translation_for_pose = 0.5;
+    double min_rotation_for_pose = 0.5235987755982989;  // M_PI/6
     double landmark_max_gap = 0.5;
     double landmark_max_dist = 10.0;
     double landmark_assoc_thresh = 0.4;

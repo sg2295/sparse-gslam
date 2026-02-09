@@ -36,6 +36,8 @@ SlamConfig load_slam_config(const std::string& path) {
     c.range_max = get_double(root, "range_max", c.range_max);
     c.scan_size = get_int(root, "scan_size", c.scan_size);
     c.multicloud_size = get_int(root, "multicloud_size", c.multicloud_size);
+    c.min_translation_for_pose = get_double(root, "min_translation_for_pose", c.min_translation_for_pose);
+    c.min_rotation_for_pose = get_double(root, "min_rotation_for_pose", c.min_rotation_for_pose);
     c.landmark_max_gap = get_double(root, "landmark_max_gap", c.landmark_max_gap);
     c.landmark_max_dist = get_double(root, "landmark_max_dist", c.landmark_max_dist);
     c.landmark_assoc_thresh = get_double(root, "landmark_assoc_thresh", c.landmark_assoc_thresh);

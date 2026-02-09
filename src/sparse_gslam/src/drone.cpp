@@ -23,6 +23,8 @@ Drone::Drone(const SlamConfig& config)
     : odom_map_tf(0.0, 0.0, 0.0),
       odom_prop(config.std_x, config.std_y, config.std_w),
       loop_closer(*this, config),
+      min_translation_for_pose(config.min_translation_for_pose),
+      min_rotation_for_pose(config.min_rotation_for_pose),
       landmark_assoc_thresh(config.landmark_assoc_thresh),
       landmark_max_gap(config.landmark_max_gap),
       landmark_max_dist(config.landmark_max_dist) {}
@@ -54,6 +56,12 @@ void Drone::msgCallback(const ls_extractor::SegmentVector& bl_lines, const g2o::
         ip->setEstimate(initialPose->estimate());
         ip->setFixed(true);
         pose_graph.opt.addVertex(ip);
+        Eigen::Vector2f trans = new_pose.translation().cast<float>();
+        Eigen::Rotation2Df rot = new_pose.rotation().cast<float>();
+        for (const auto& line : bl_lines) {
+            auto* landmark = mergeLine(rot * line.start_ + trans, rot * line.end_ + trans);
+            addLandmarkObservations(landmark, line, initialPose);
+        }
         prev_pose.dt = stamp;
         prev_pose.dpose = new_pose;
         return;
@@ -68,7 +76,9 @@ void Drone::msgCallback(const ls_extractor::SegmentVector& bl_lines, const g2o::
     g2o::SE2 cor_pose = prev_vertex->estimate() * odom_prop.pose;
 
     double disp = odom_prop.pose.translation().norm();
-    if ((disp > 0.5 || std::abs(odom_prop.pose[2]) >= M_PI / 6)) {
+    bool add_pose = (disp > min_translation_for_pose || std::abs(odom_prop.pose[2]) >= min_rotation_for_pose)
+                    || (min_translation_for_pose == 0 && min_rotation_for_pose == 0);
+    if (add_pose) {
         traveled_dist += disp;
 
         boost::unique_lock<boost::shared_mutex> lm_lock(lm_graph.mu);

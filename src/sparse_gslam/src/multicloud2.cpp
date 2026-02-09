@@ -100,5 +100,32 @@ bool MulticloudConverter::update(double stamp, const DeltaVector& deltas, const 
         }
         return true;
     }
+    if (multicloud.size() >= static_cast<size_t>(scan_size)) {
+        size_t start = multicloud.size() - static_cast<size_t>(scan_size);
+        Eigen::Affine3f tf_inv = tf.inverse();
+        for (int i = 0; i < scan_size; i++)
+            temp_bl_cloud[i] = tf_inv * multicloud[start + i];
+        pcv.clear();
+        odom_prop.reset();
+        updateJacobian(Jl, 0.0f, 0.0f, 0.0f);
+        for (int j = 0; j < scan_size; j++) {
+            const Eigen::Vector3f& pt = temp_bl_cloud[j];
+            if (std::isfinite(pt[0]) && std::isfinite(pt[1])) {
+                pcv.emplace_back();
+                auto& p = pcv.back();
+                p.point[0] = pt[0];
+                p.point[1] = pt[1];
+                p.rhotheta[0] = p.point.norm();
+                p.rhotheta[1] = std::atan2(p.point[1], p.point[0]);
+                float c = table[j].cos_v * table[j].sin_v;
+                Eigen::Matrix2f covp;
+                covp << table[j].cos_v * table[j].cos_v, c, c, table[j].sin_v * table[j].sin_v;
+                covp *= var_r;
+                p.cov.noalias() = Jl.block<2, 3>(0, 0) * odom_prop.cov * Jl.block<2, 3>(0, 0).transpose() +
+                                  Jl.block<2, 2>(0, 3) * covp * Jl.block<2, 2>(0, 3).transpose();
+            }
+        }
+        return true;
+    }
     return false;
 }
